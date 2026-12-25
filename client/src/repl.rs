@@ -23,6 +23,10 @@ pub fn start_repl(stream: &mut TcpStream) -> io::Result<()> {
         if input.is_empty() {
             continue;
         }
+        if input.eq_ignore_ascii_case("QUIT") {
+            println!("Exiting REPL");
+            break;
+        }
         handle_command(input, stream)?;
     }
     Ok(())
