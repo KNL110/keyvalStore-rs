@@ -1,5 +1,6 @@
 use crate::opcode::Opcode;
-use crate::utils::match_command;
+use crate::utils::{decode_command, encode_command};
+use crate::header::{Header, HEADER_SIZE};
 
 #[derive(Debug)]
 pub struct Ping;
@@ -23,7 +24,7 @@ pub enum Command {
 }
 
 impl Command {
-    pub fn opcode(&self) -> Opcode {
+    pub fn to_opcode(&self) -> Opcode {
         match self {
             Self::Ping(_) => Opcode::Ping,
             Self::Set(_) => Opcode::Set,
@@ -31,11 +32,38 @@ impl Command {
         }
     }
 
-    pub fn encode(&self) -> Vec<u8> {
-        let mut buffer = Vec::new();
+    pub fn from_opcode(opcode: Opcode) -> Option<Self> {
+        match opcode {
+            Opcode::Ping => Some(Self::Ping(Ping)),
+            Opcode::Set => Some(Self::Set(Set { key: Vec::new(), value: Vec::new() })),
+            Opcode::Get => Some(Self::Get(Get { key: Vec::new() })),
+            _ => None,
+        }
+    }
 
-        buffer.push(self.opcode() as u8);
-        match_command(self, &mut buffer);
+    pub fn encode(&self) -> Vec<u8> {
+        let mut payload = Vec::new();
+
+        encode_command(self, &mut payload);
+
+        let header = Header {
+            payload_size: payload.len() as u32,
+            opcode: self.to_opcode(),
+        };
+
+        let mut buffer = Vec::with_capacity(
+            HEADER_SIZE + payload.len()
+        );
+
+        buffer.extend_from_slice(&header.encode());
+        buffer.extend_from_slice(&payload);
+
         buffer
+    }
+
+    pub fn decode(opcode: Opcode, data: &[u8]) -> Option<Self> {
+        let mut cmd = Self::from_opcode(opcode)?;
+        decode_command(&mut cmd, data).ok()?;
+        Some(cmd)
     }
 }

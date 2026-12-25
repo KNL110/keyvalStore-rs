@@ -1,4 +1,4 @@
-#[derive(Debug)]
+#[derive(Debug,Copy,Clone)]
 pub enum Opcode {
     Ping = 0x01,
     Set = 0x02,
