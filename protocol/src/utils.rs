@@ -1,6 +1,6 @@
 use std::io::{self, Read};
 use crate::{
-    Command, Ping, Set, Get
+    Command
 };
 
 const MAX_ARG_SIZE: usize = 1024 * 1024 * 64; // 64 MB
@@ -18,25 +18,28 @@ pub fn encode_command(command: &Command, buffer: &mut Vec<u8>) {
     }
 }
 
-pub fn decode_command(command: &mut Command, data: &[u8]) -> io::Result<()> {
+pub fn decode_command(command: &mut Command,data: &[u8]) -> io::Result<()> {
     let mut reader = data;
 
     match command {
-        Command::Ping(_) => {
-            *command = Command::Ping(Ping);
+        Command::Ping(_) => {}
+
+        Command::Get(cmd) => {
+            cmd.key = decode_bytes(&mut reader)?;
         }
 
-        Command::Get(_) => {
-            let key = decode_bytes(&mut reader)?;
-            *command = Command::Get(Get { key });
-        }
-
-        Command::Set(_) => {
-            let key = decode_bytes(&mut reader)?;
-            let value = decode_bytes(&mut reader)?;
-            *command = Command::Set(Set { key, value });
+        Command::Set(cmd) => {
+            cmd.key = decode_bytes(&mut reader)?;
+            cmd.value = decode_bytes(&mut reader)?;
         }
     }
+
+    if !reader.is_empty() {
+        return Err(
+            io::Error::new(io::ErrorKind::InvalidData,"Unexpected trailing bytes",)
+        );
+    }
+
     Ok(())
 }
 

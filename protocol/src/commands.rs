@@ -1,6 +1,7 @@
 use crate::opcode::Opcode;
 use crate::utils::{decode_command, encode_command};
 use crate::header::{Header, HEADER_SIZE};
+use std::io;
 
 #[derive(Debug)]
 pub struct Ping;
@@ -61,9 +62,17 @@ impl Command {
         buffer
     }
 
-    pub fn decode(opcode: Opcode, data: &[u8]) -> Option<Self> {
-        let mut cmd = Self::from_opcode(opcode)?;
-        decode_command(&mut cmd, data).ok()?;
-        Some(cmd)
+    pub fn decode(opcode: Opcode,data: &[u8],) -> io::Result<Self> {
+        let mut cmd = Self::from_opcode(opcode)
+            .ok_or_else(|| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "Unsupported command",
+                )
+            })?;
+
+        decode_command(&mut cmd, data)?;
+
+        Ok(cmd)
     }
 }

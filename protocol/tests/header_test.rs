@@ -18,7 +18,7 @@ fn test_header_decode() {
     let data = [0, 0, 0, 15, 0x02];
     let mut reader = data.as_slice();
 
-    let header = Header::decode(&mut reader).unwrap();
+    let header = Header::decode(&mut reader).unwrap().unwrap();
 
     assert_eq!(header.payload_size, 15);
     assert!(matches!(header.opcode, Opcode::Set));
