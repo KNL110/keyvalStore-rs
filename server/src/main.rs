@@ -1,36 +1,39 @@
-use std::io::{Read, Write};
+use std::io::{Write};
 use std::net::{TcpListener, TcpStream};
 use std::thread;
 
-use protocol::Opcode;
+use protocol::{Command, read_request};
 
-fn handle_client(mut stream: TcpStream, client_id: u8) {
-    let mut buffer = [0u8; 1];
-
+fn handle_client(mut stream: TcpStream) {
     loop {
-        let n = match stream.read(&mut buffer) {
-            Ok(n) => n,
-            Err(_) => break,
+        let command = match read_request(&mut stream) {
+            Ok(Some(cmd)) => cmd,
+
+            Ok(None) => {
+                println!("Client disconnected");
+                break;
+            }
+
+            Err(e) => {
+                eprintln!("Request error: {}", e);
+                break;
+            }
         };
 
-        if n == 0 {
-            break;
-        }
-
-        match Opcode::try_from(buffer[0]) {
-            Ok(Opcode::Ping) => {
-                println!("PING received from client {client_id}");
-                stream.write_all(b"PONG").unwrap();
+        match command {
+            Command::Ping(_) => {
+                if let Err(e) = stream.write_all(b"PONG") {
+                    eprintln!("Write error: {}", e);
+                    break;
+                }
             }
 
-            Ok(opcode) => {
-                println!("Unimplemented command: {:?}", opcode);
-                break;
+            Command::Set(cmd) => {
+                println!("SET: {:?}", cmd);
             }
 
-            Err(byte) => {
-                println!("Invalid opcode: {}", byte);
-                break;
+            Command::Get(cmd) => {
+                println!("GET: {:?}", cmd);
             }
         }
     }
@@ -47,7 +50,7 @@ fn main() {
         let (stream, client_addr) = listener.accept().unwrap();
         println!("Client {i} connected from: {}", client_addr);
         thread::spawn(move || {
-            handle_client(stream, i);
+            handle_client(stream);
         });
         i += 1;
     }
