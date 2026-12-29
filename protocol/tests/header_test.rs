@@ -7,10 +7,7 @@ fn test_header_encode() {
         opcode: Opcode::Set,
     };
 
-    assert_eq!(
-        header.encode(),
-        [0, 0, 0, 15, 0x02]
-    );
+    assert_eq!(header.encode(), [0, 0, 0, 15, 0x02]);
 }
 
 #[test]

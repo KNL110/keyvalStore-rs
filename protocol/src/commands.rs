@@ -1,6 +1,6 @@
+use crate::header::{HEADER_SIZE, Header};
 use crate::opcode::Opcode;
 use crate::utils::{decode_command, encode_command};
-use crate::header::{Header, HEADER_SIZE};
 use std::io;
 
 #[derive(Debug)]
@@ -36,40 +36,31 @@ impl Command {
     pub fn from_opcode(opcode: Opcode) -> Option<Self> {
         match opcode {
             Opcode::Ping => Some(Self::Ping(Ping)),
-            Opcode::Set => Some(Self::Set(Set { key: Vec::new(), value: Vec::new() })),
+            Opcode::Set => Some(Self::Set(Set {
+                key: Vec::new(),
+                value: Vec::new(),
+            })),
             Opcode::Get => Some(Self::Get(Get { key: Vec::new() })),
             _ => None,
         }
     }
 
-    pub fn encode(&self) -> Vec<u8> {
-        let mut payload = Vec::new();
-
-        encode_command(self, &mut payload);
+    pub fn encode(&self) -> io::Result<Vec<u8>> {
+        let mut buffer = vec![0; HEADER_SIZE];
+        encode_command(self, &mut buffer)?;
 
         let header = Header {
-            payload_size: payload.len() as u32,
+            payload_size: u32::try_from(buffer.len() - HEADER_SIZE)
+                .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "Payload too large"))?,
             opcode: self.to_opcode(),
         };
-
-        let mut buffer = Vec::with_capacity(
-            HEADER_SIZE + payload.len()
-        );
-
-        buffer.extend_from_slice(&header.encode());
-        buffer.extend_from_slice(&payload);
-
-        buffer
+        buffer[..HEADER_SIZE].copy_from_slice(&header.encode());
+        Ok(buffer)
     }
 
-    pub fn decode(opcode: Opcode,data: &[u8],) -> io::Result<Self> {
+    pub fn decode(opcode: Opcode, data: &[u8]) -> io::Result<Self> {
         let mut cmd = Self::from_opcode(opcode)
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "Unsupported command",
-                )
-            })?;
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "Unsupported command"))?;
 
         decode_command(&mut cmd, data)?;
 
