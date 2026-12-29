@@ -3,15 +3,16 @@ use std::sync::{Arc, RwLock};
 
 pub type SharedStore = Arc<RwLock<Store>>;
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Store {
-    data: HashMap<Vec<u8>,Vec<u8>>,
+    data: HashMap<Vec<u8>, Vec<u8>>,
 }
-
 
 impl Store {
     pub fn new() -> Self {
-        Self { data: HashMap::new() }
+        Self {
+            data: HashMap::new(),
+        }
     }
 
     pub fn get(&self, key: &[u8]) -> Option<&Vec<u8>> {
