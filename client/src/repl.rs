@@ -2,6 +2,7 @@ use std::io::{self, Write};
 use std::net::TcpStream;
 
 use crate::commands;
+use protocol::{Command, Get, Ping, Set};
 
 pub fn start_repl(stream: &mut TcpStream) -> io::Result<()> {
     println!("Connected to server");
@@ -32,16 +33,34 @@ pub fn start_repl(stream: &mut TcpStream) -> io::Result<()> {
     Ok(())
 }
 
-fn handle_command(command: &str, stream: &mut TcpStream) -> io::Result<()> {
-    match command.to_ascii_uppercase().as_str() {
-        "PING" => commands::ping(stream)?,
-        "QUIT" => {
-            println!("Exiting REPL");
+fn handle_command(input: &str, stream: &mut TcpStream) -> io::Result<()> {
+    let (name, args) = input.split_once(char::is_whitespace).unwrap_or((input, ""));
+    let args = args.trim_start();
+
+    let command = match name.to_ascii_uppercase().as_str() {
+        "PING" if args.is_empty() => Command::Ping(Ping),
+        "GET" if !args.is_empty() && !args.contains(char::is_whitespace) => Command::Get(Get {
+            key: args.as_bytes().to_vec(),
+        }),
+        "SET" => {
+            let Some((key, value)) = args.split_once(char::is_whitespace) else {
+                println!("Usage: SET <key> <value>");
+                return Ok(());
+            };
+            Command::Set(Set {
+                key: key.as_bytes().to_vec(),
+                value: value.trim_start().as_bytes().to_vec(),
+            })
+        }
+        "GET" | "PING" => {
+            println!("Usage: GET <key> or PING");
             return Ok(());
         }
         _ => {
-            println!("Unknown command: {}", command);
+            println!("Unknown command: {name}");
+            return Ok(());
         }
-    }
-    Ok(())
+    };
+
+    commands::send_command(stream, command)
 }

@@ -1,27 +1,17 @@
+use crate::utils::validate_payload_size;
 use crate::{Command, Header};
 use std::io::{self, Read};
 
-const MAX_PAYLOAD_SIZE: usize = 128 * 1024 * 1024;
-
 pub fn read_request(reader: &mut impl Read) -> io::Result<Option<Command>> {
-    let header = match Header::decode(reader)? {
-        Some(header) => header,
-        None => return Ok(None),
+    let Some(header) = Header::decode(reader)? else {
+        return Ok(None);
     };
 
-    let payload_size = header.payload_size as usize;
+    let payload_size = usize::try_from(header.payload_size)
+        .map_err(|_| io::Error::new(io::ErrorKind::InvalidData, "Payload too large"))?;
+    validate_payload_size(header.opcode, payload_size)?;
 
-    if payload_size > MAX_PAYLOAD_SIZE {
-        return Err(
-            io::Error::new(io::ErrorKind::InvalidData,"Payload too large")
-        );
-    }
-
-    let mut payload = vec![0u8; payload_size];
-
+    let mut payload = vec![0; payload_size];
     reader.read_exact(&mut payload)?;
-
-    let command = Command::decode(header.opcode, &payload)?;
-
-    Ok(Some(command))
+    Command::decode(header.opcode, &payload).map(Some)
 }
