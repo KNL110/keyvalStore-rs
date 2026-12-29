@@ -40,7 +40,6 @@ pub(crate) fn encode_header(payload_size: u32, code: u8) -> [u8; HEADER_SIZE] {
 pub(crate) fn read_header(reader: &mut impl Read) -> io::Result<Option<(u32, u8)>> {
     let mut buffer = [0u8; HEADER_SIZE];
 
-    // Only EOF before the first byte is a clean disconnect.
     loop {
         match reader.read(&mut buffer[..1]) {
             Ok(0) => return Ok(None),
