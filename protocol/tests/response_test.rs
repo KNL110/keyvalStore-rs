@@ -86,7 +86,6 @@ fn truncated_header_or_payload() {
 
 #[test]
 fn oversized_payload_rejected_before_read() {
-    // 128 MiB + 1
     let mut reader = &[8, 0, 0, 1, 0x82][..];
     assert_eq!(
         read_response(&mut reader).unwrap_err().kind(),

@@ -27,7 +27,6 @@ fn test_consecutive_requests() {
 
     assert!(matches!(second, Command::Ping(_)));
 
-    // Verify that no more requests remain
     assert!(matches!(read_request(&mut reader), Ok(None)));
 
     assert!(reader.is_empty());
@@ -54,7 +53,6 @@ fn reject_invalid_argument_lengths() {
     use protocol::Opcode;
     use std::io::ErrorKind;
 
-    // A valid length prefix must still fit in the remaining payload.
     let truncated = [4, 0, 0, 0];
     assert_eq!(
         Command::decode(Opcode::Get, &truncated).unwrap_err().kind(),
@@ -78,11 +76,7 @@ fn reject_invalid_argument_lengths() {
 
 #[test]
 fn reject_impossible_request_sizes_before_read() {
-    for header in [
-        [0, 0, 0, 1, 0x01], // PING with payload
-        [8, 0, 0, 1, 0x02], // SET above 128 MiB
-        [4, 0, 0, 5, 0x03], // GET above 64 MiB plus length
-    ] {
+    for header in [[0, 0, 0, 1, 0x01], [8, 0, 0, 1, 0x02], [4, 0, 0, 5, 0x03]] {
         assert_eq!(
             read_request(&mut header.as_slice()).unwrap_err().kind(),
             std::io::ErrorKind::InvalidData

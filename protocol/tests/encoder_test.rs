@@ -21,12 +21,7 @@ fn test_encode_set() {
     assert_eq!(
         cmd.encode().unwrap(),
         vec![
-            0, 0, 0, 15,   // Payload size
-            0x02, // Opcode
-            0, 0, 0, 4, // Key length
-            b'n', b'a', b'm', b'e', // Key
-            0, 0, 0, 3, // Value length
-            b'k', b'n', b'l', // Value
+            0, 0, 0, 15, 0x02, 0, 0, 0, 4, b'n', b'a', b'm', b'e', 0, 0, 0, 3, b'k', b'n', b'l',
         ]
     );
 }
@@ -66,7 +61,6 @@ fn reject_oversized_arguments_and_payloads() {
     assert!(get.encode().is_err());
     drop(get);
 
-    // The two length prefixes also count toward the 128 MiB limit.
     let set = Command::Set(Set {
         key: vec![0; MAX_ARG],
         value: vec![0; MAX_ARG - 7],
